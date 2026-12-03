@@ -2,240 +2,456 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Health Tracker</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#6b7280;--accent:#2563eb;--ok:#16a34a;--line:#e5e7eb}
-@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1f2b;--text:#e8ebf2;--muted:#9aa3b2;--accent:#60a5fa;--ok:#4ade80;--line:#2a3142}}
+:root{--bg:#f4f6fa;--card:#fff;--text:#1d2330;--muted:#6b7280;--accent:#2563eb;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626;--line:#e5e7eb;--soft:#eef2ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1118;--card:#181d29;--text:#e8ebf2;--muted:#98a2b3;--accent:#60a5fa;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--line:#272e3f;--soft:#1f2740}}
 *{box-sizing:border-box}
-body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--text)}
-main{max-width:760px;margin:0 auto;padding:16px}
-h1{font-size:1.3rem;margin:0}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding-bottom:env(safe-area-inset-bottom)}
+main{max-width:820px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:1.25rem;margin:0}
 header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
-.card h2{font-size:1rem;margin:0 0 10px}
-input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:.95rem;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+input,select,button,textarea{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+textarea{width:100%;resize:vertical;min-height:60px}
 button{cursor:pointer;background:var(--accent);color:#fff;border:none}
-button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
-button.x{background:transparent;color:var(--muted);padding:2px 8px}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.x{background:transparent;color:var(--muted);padding:2px 8px;font-size:1.1rem}
+button.chip{background:var(--soft);color:var(--text);border-radius:99px;padding:4px 12px;font-size:.85rem}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.row input{flex:1;min-width:80px}
+.row input{flex:1;min-width:70px}
 ul{list-style:none;padding:0;margin:0}
-li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
 li:last-child{border:none}
 li .grow{flex:1}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .muted{color:var(--muted);font-size:.85rem}
-.tabs{display:flex;gap:6px;margin-bottom:12px}
-.tabs button{background:var(--card);color:var(--text);border:1px solid var(--line)}
-.tabs button.on{background:var(--accent);color:#fff}
-canvas{width:100%;height:240px}
-table{width:100%;border-collapse:collapse;font-size:.9rem}
-td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.tabs{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+.tabs button{flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.stat .v{font-size:1.25rem;font-weight:650}
+.bar{height:7px;background:var(--line);border-radius:9px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:9px;transition:width .3s}
+.bar i.ok{background:var(--ok)}
 .done{text-decoration:line-through;color:var(--muted)}
-.big{font-size:1.4rem;font-weight:600}
+.group{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 2px}
+.water{display:flex;align-items:center;gap:10px}
+.water .n{font-size:1.5rem;font-weight:650;min-width:70px;text-align:center}
+.water button{width:42px;height:42px;font-size:1.3rem;padding:0}
+canvas{width:100%;height:220px;display:block}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.seg{display:flex;gap:6px;margin-bottom:8px}
+.seg button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:4px 12px;font-size:.85rem}
+.seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+section{animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.stat.pop{animation:pop .35s ease}
+@keyframes pop{50%{transform:scale(1.06)}}
+.done{transition:color .2s}
+.insights{display:flex;flex-direction:column;gap:6px}
+.insight{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:.92rem;animation:fade .3s ease both}
+.hello{font-size:1.05rem;font-weight:600}
+.conf{position:fixed;top:-10px;width:9px;height:14px;z-index:20;pointer-events:none;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.show{opacity:.95}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted);flex:1;min-width:110px}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <h1>Health Tracker</h1>
-  <div class="row" style="margin:0"><button class="ghost" id="prev">&larr;</button><input type="date" id="date" style="flex:none"><button class="ghost" id="next">&rarr;</button></div>
+  <h1>Health Tracker <span class="muted" id="streak"></span></h1>
+  <div class="row" style="margin:0"><button class="ghost" id="prev" aria-label="Previous day">&larr;</button><input type="date" id="date" style="flex:none"><button class="ghost" id="next" aria-label="Next day">&rarr;</button><button class="ghost" id="todayBtn">Today</button></div>
 </header>
 <div class="tabs">
   <button data-tab="today" class="on">Today</button>
   <button data-tab="trends">Trends</button>
-  <button data-tab="data">Data</button>
+  <button data-tab="settings">Settings</button>
 </div>
 
 <section id="today">
+  <div class="card"><div class="hello" id="hello"></div><div class="muted" id="clock"></div></div>
+  <div class="card"><div class="grid" id="overview"></div></div>
+  <div class="card" id="insightCard"><h2>Insights</h2><div class="insights" id="insights"></div></div>
+
   <div class="card">
     <h2>Supplements <span class="muted" id="suppProgress"></span></h2>
-    <ul id="suppList"></ul>
-    <div class="row" style="margin-top:8px">
+    <div id="suppList"></div>
+    <div class="row" style="margin-top:10px">
       <input id="suppName" placeholder="Add supplement (e.g. Vitamin D)">
       <input id="suppDose" placeholder="Dose (e.g. 2000 IU)">
+      <select id="suppTime" style="flex:none"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Anytime</option></select>
       <button id="suppAdd">Add</button>
     </div>
-    <div class="muted">Added supplements show up every day. Tick them off for the selected date.</div>
   </div>
 
   <div class="card">
-    <h2>Weight</h2>
+    <h2>Weight <span class="muted" id="weightInfo"></span></h2>
     <div class="row">
-      <input id="weight" type="number" step="0.1" placeholder="Weight">
+      <input id="weight" type="number" step="0.1" inputmode="decimal" placeholder="Weight">
       <select id="unit" style="flex:none"><option>kg</option><option>lb</option></select>
       <button id="weightSave">Save</button>
     </div>
-    <div class="muted" id="weightInfo"></div>
   </div>
 
   <div class="card">
     <h2>Food <span class="muted" id="calTotal"></span></h2>
     <div class="row">
       <select id="meal" style="flex:none"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
-      <input id="foodName" placeholder="What did you eat?">
-      <input id="foodCal" type="number" placeholder="kcal (optional)" style="max-width:130px">
+      <input id="foodName" placeholder="What did you eat?" list="recentFoods" style="flex:2">
+      <datalist id="recentFoods"></datalist>
+    </div>
+    <div class="row">
+      <input id="foodCal" type="number" inputmode="numeric" placeholder="kcal">
+      <input id="foodP" type="number" inputmode="decimal" placeholder="Protein g">
+      <input id="foodC" type="number" inputmode="decimal" placeholder="Carbs g">
+      <input id="foodF" type="number" inputmode="decimal" placeholder="Fat g">
       <button id="foodAdd">Add</button>
     </div>
-    <ul id="foodList"></ul>
+    <div class="row" id="recentChips"></div>
+    <div id="foodList"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Water <span class="muted" id="waterGoalTxt"></span></h2>
+      <div class="water"><button id="wMinus" class="ghost">&minus;</button><div class="n" id="waterN">0</div><button id="wPlus">+</button></div>
+    </div>
+    <div class="card">
+      <h2>Sleep</h2>
+      <div class="row"><input id="sleep" type="number" step="0.25" inputmode="decimal" placeholder="Hours last night"><button id="sleepSave" class="ghost">Save</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Exercise <span class="muted" id="exTotal"></span></h2>
+    <div class="row">
+      <input id="exType" placeholder="Walk, gym, run...">
+      <input id="exMin" type="number" inputmode="numeric" placeholder="Minutes" style="max-width:110px">
+      <button id="exAdd">Add</button>
+    </div>
+    <div id="exList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Notes</h2>
+    <textarea id="note" placeholder="Energy, mood, symptoms, anything worth remembering"></textarea>
   </div>
 </section>
 
 <section id="trends" hidden>
-  <div class="card">
-    <h2>Weight</h2>
-    <canvas id="chart"></canvas>
-    <div class="muted" id="chartInfo"></div>
-  </div>
-  <div class="card">
-    <h2>Last 14 days</h2>
-    <table id="summary"></table>
-  </div>
+  <div class="seg" id="range"><button data-r="7">7d</button><button data-r="30" class="on">30d</button><button data-r="90">90d</button><button data-r="0">All</button></div>
+  <div class="card"><h2>Weight <span class="muted" id="wInfo"></span></h2><canvas id="cWeight"></canvas><div class="muted">Line: daily weight. Dashed: 7-day average. Green: goal.</div></div>
+  <div class="card"><h2>Calories <span class="muted" id="cInfo"></span></h2><canvas id="cCal"></canvas></div>
+  <div class="card"><h2>Supplements taken (%) <span class="muted" id="sInfo"></span></h2><canvas id="cSupp"></canvas></div>
+  <div class="card"><h2>Water and sleep</h2><canvas id="cWater"></canvas><div class="muted">Bars: water glasses. Line: sleep hours.</div></div>
+  <div class="card"><h2>Daily log</h2><div style="overflow-x:auto"><table id="summary"></table></div></div>
 </section>
 
-<section id="data" hidden>
+<section id="settings" hidden>
+  <div class="card">
+    <h2>Goals</h2>
+    <div class="row">
+      <label class="f">Calories / day<input id="gCal" type="number" inputmode="numeric"></label>
+      <label class="f">Protein g / day<input id="gProt" type="number" inputmode="numeric"></label>
+      <label class="f">Water glasses / day<input id="gWater" type="number" inputmode="numeric"></label>
+      <label class="f">Sleep hours<input id="gSleep" type="number" step="0.5" inputmode="decimal"></label>
+      <label class="f">Target weight<input id="gWeight" type="number" step="0.1" inputmode="decimal"></label>
+    </div>
+    <button id="goalSave">Save goals</button>
+  </div>
   <div class="card">
     <h2>Backup</h2>
-    <p class="muted">Data is stored only in this browser (localStorage). Export a backup now and then. Clearing browser data erases it.</p>
-    <div class="row">
-      <button id="export">Export JSON</button>
-      <input type="file" id="import" accept="application/json" style="flex:none">
-    </div>
+    <p class="muted">Data is stored only in this browser. Clearing site data erases it. Export a backup now and then, and use Import to move data to another device.</p>
+    <div class="row"><button id="export">Export JSON</button><button id="exportCsv" class="ghost">Export CSV</button><input type="file" id="import" accept="application/json" style="flex:none"></div>
     <div class="row"><button class="ghost" id="wipe">Delete all data</button></div>
   </div>
 </section>
 </main>
+<div class="toast" id="toast"></div>
 
 <script>
 const KEY = 'healthTracker.v1';
 const $ = id => document.getElementById(id);
+const DEFAULT_GOALS = { cal: 2000, prot: 100, water: 8, sleep: 8, weight: null };
 let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { supplements: [], days: {}, unit: 'kg' };
+db.goals = Object.assign({}, DEFAULT_GOALS, db.goals);
+db.supplements.forEach(s => s.time ||= 'Anytime');
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
-const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
-let cur = iso(new Date());
-const day = () => (db.days[cur] ||= { taken: [], weight: null, food: [] });
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
+const todayIso = () => iso(new Date());
+let cur = todayIso();
+const blank = () => ({ taken: [], weight: null, food: [], water: 0, sleep: null, workouts: [], note: '' });
+const peek = k => db.days[k] ? Object.assign(blank(), db.days[k]) : blank();
+const day = () => (db.days[cur] = Object.assign(blank(), db.days[cur]));
 const uid = () => Math.random().toString(36).slice(2, 9);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = id => { const v = parseFloat($(id).value); return isNaN(v) ? null : v; };
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1400); };
+const sum = (arr, f) => arr.reduce((a, x) => a + (f(x) || 0), 0);
+const activeSupps = d => d.taken.filter(id => db.supplements.some(s => s.id === id)).length;
+const suppPct = k => db.supplements.length ? activeSupps(peek(k)) / db.supplements.length : null;
+
+function streak() {
+  if (!db.supplements.length) return 0;
+  const d = new Date(); let n = 0;
+  if (suppPct(iso(d)) !== 1) d.setDate(d.getDate() - 1);
+  while (suppPct(iso(d)) === 1) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function bar(p) { return `<div class="bar"><i class="${p >= 1 ? 'ok' : ''}" style="width:${Math.min(100, Math.round(p * 100))}%"></i></div>`; }
+function stat(label, value, p) { return `<div class="stat"><div class="muted">${label}</div><div class="v">${value}</div>${p != null ? bar(p) : ''}</div>`; }
 
 function render() {
-  $('date').value = cur;
-  $('unit').value = db.unit;
-  const d = day();
+  const d = day(), g = db.goals;
+  $('date').value = cur; $('unit').value = db.unit;
+  const s = streak(); $('streak').textContent = s ? `🔥 ${s}-day supplement streak` : '';
 
-  $('suppList').innerHTML = db.supplements.map(s => `
-    <li><input type="checkbox" data-id="${s.id}" ${d.taken.includes(s.id) ? 'checked' : ''}>
-    <span class="grow ${d.taken.includes(s.id) ? 'done' : ''}">${esc(s.name)} <span class="muted">${esc(s.dose || '')}</span></span>
-    <button class="x" data-del-supp="${s.id}" title="Remove supplement">&times;</button></li>`).join('') || '<li class="muted">No supplements yet.</li>';
-  const n = d.taken.filter(id => db.supplements.some(s => s.id === id)).length;
-  $('suppProgress').textContent = db.supplements.length ? `${n}/${db.supplements.length} taken` : '';
+  const cal = sum(d.food, f => f.cal), prot = sum(d.food, f => f.p), mins = sum(d.workouts, w => w.min);
+  const n = activeSupps(d), total = db.supplements.length;
+  const prevOv = $('overview').innerText;
+  $('overview').innerHTML =
+    stat('Supplements', total ? `${n}/${total}` : '-', total ? n / total : null) +
+    stat('Calories', `${cal}${g.cal ? ' / ' + g.cal : ''}`, g.cal ? cal / g.cal : null) +
+    stat('Protein', `${Math.round(prot)} g${g.prot ? ' / ' + g.prot : ''}`, g.prot ? prot / g.prot : null) +
+    stat('Water', `${d.water}${g.water ? ' / ' + g.water : ''}`, g.water ? d.water / g.water : null) +
+    stat('Sleep', d.sleep != null ? d.sleep + ' h' : '-', d.sleep != null && g.sleep ? d.sleep / g.sleep : null) +
+    stat('Exercise', mins ? mins + ' min' : '-', null) +
+    stat('Weight', d.weight != null ? `${d.weight} ${db.unit}` : '-', null);
+
+  if (prevOv && prevOv !== $('overview').innerText) [...$('overview').children].forEach((el, i) => { if (!prevOv.includes(el.innerText.split('\n').join(' ').trim().split(' ').pop())) el.classList.add('pop'); });
+  celebrate(d);
+  renderInsights();
+  hello();
+  const groups = ['Morning', 'Afternoon', 'Evening', 'Anytime'];
+  $('suppList').innerHTML = groups.map(gr => {
+    const items = db.supplements.filter(x => x.time === gr);
+    return items.length ? `<div class="group">${gr}</div><ul>${items.map(x => `
+      <li><input type="checkbox" data-id="${x.id}" ${d.taken.includes(x.id) ? 'checked' : ''}>
+      <span class="grow ${d.taken.includes(x.id) ? 'done' : ''}">${esc(x.name)} <span class="muted">${esc(x.dose || '')}</span></span>
+      <button class="x" data-del-supp="${x.id}" title="Remove">&times;</button></li>`).join('')}</ul>` : '';
+  }).join('') || '<div class="muted">No supplements yet. Add one below.</div>';
+  $('suppProgress').textContent = total ? `${n}/${total} taken` : '';
 
   $('weight').value = d.weight ?? '';
-  const prev = Object.keys(db.days).filter(k => k < cur && db.days[k].weight != null).sort().pop();
-  $('weightInfo').textContent = prev ? `Previous: ${db.days[prev].weight} ${db.unit} on ${prev}` : '';
+  const prev = Object.keys(db.days).filter(k => k < cur && peek(k).weight != null).sort().pop();
+  $('weightInfo').textContent = prev ? `Previous ${db.days[prev].weight} ${db.unit} (${prev})` : '';
 
-  $('foodList').innerHTML = d.food.map(f => `
-    <li><span class="muted" style="width:70px">${esc(f.meal)}</span><span class="grow">${esc(f.name)}</span>
+  $('foodList').innerHTML = d.food.length ? `<ul>${d.food.map(f => `
+    <li><span class="muted" style="width:72px">${esc(f.meal)}</span><span class="grow">${esc(f.name)}
+    <span class="muted">${[f.p != null ? 'P' + f.p : '', f.c != null ? 'C' + f.c : '', f.f != null ? 'F' + f.f : ''].filter(Boolean).join(' ')}</span></span>
     <span class="muted">${f.cal != null ? f.cal + ' kcal' : ''}</span>
-    <button class="x" data-del-food="${f.id}">&times;</button></li>`).join('') || '<li class="muted">Nothing logged.</li>';
-  const cal = d.food.reduce((a, f) => a + (f.cal || 0), 0);
-  $('calTotal').textContent = cal ? `${cal} kcal total` : '';
+    <button class="x" data-del-food="${f.id}">&times;</button></li>`).join('')}</ul>` : '<div class="muted">Nothing logged.</div>';
+  $('calTotal').textContent = cal ? `${cal} kcal` : '';
+
+  const recent = recentFoods();
+  $('recentFoods').innerHTML = recent.map(f => `<option value="${esc(f.name)}">`).join('');
+  $('recentChips').innerHTML = recent.slice(0, 6).map((f, i) => `<button class="chip" data-quick="${i}">+ ${esc(f.name)}</button>`).join('');
+
+  $('waterN').textContent = d.water; $('waterGoalTxt').textContent = g.water ? `goal ${g.water}` : '';
+  $('sleep').value = d.sleep ?? '';
+  $('exList').innerHTML = d.workouts.length ? `<ul>${d.workouts.map(w => `<li><span class="grow">${esc(w.type)}</span><span class="muted">${w.min} min</span><button class="x" data-del-ex="${w.id}">&times;</button></li>`).join('')}</ul>` : '<div class="muted">Nothing logged.</div>';
+  $('exTotal').textContent = mins ? `${mins} min` : '';
+  if (document.activeElement !== $('note')) $('note').value = d.note;
 
   if (!$('trends').hidden) renderTrends();
 }
 
+function recentFoods() {
+  const seen = new Map();
+  Object.keys(db.days).sort().reverse().forEach(k => (db.days[k].food || []).slice().reverse().forEach(f => { if (!seen.has(f.name.toLowerCase())) seen.set(f.name.toLowerCase(), f); }));
+  return [...seen.values()].slice(0, 30);
+}
+
+// ---- dynamic bits
+function hello() {
+  const h = new Date().getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('hello').textContent = cur === todayIso() ? part : 'Viewing ' + new Date(cur + 'T12:00').toDateString();
+}
+setInterval(() => { $('clock').textContent = new Date().toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }, 1000);
+$('clock').textContent = new Date().toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function renderInsights() {
+  const d = peek(cur), g = db.goals, out = [], hr = new Date().getHours();
+  const total = db.supplements.length, n = activeSupps(d);
+  if (total && n < total && cur === todayIso()) out.push(`💊 ${total - n} supplement${total - n > 1 ? 's' : ''} still to take today.`);
+  if (total && n === total) out.push('✅ All supplements taken.');
+  const prot = sum(d.food, f => f.p), cal = sum(d.food, f => f.cal);
+  if (g.prot && d.food.length && prot < g.prot) out.push(`🥩 ${Math.round(g.prot - prot)} g protein to go to reach ${g.prot} g.`);
+  if (g.cal && cal) out.push(cal > g.cal ? `🍽️ ${cal - g.cal} kcal over your ${g.cal} goal.` : `🍽️ ${g.cal - cal} kcal left today.`);
+  if (g.water && d.water < g.water && cur === todayIso() && hr >= 12) out.push(`💧 ${g.water - d.water} glasses of water left.`);
+  const ks = [...Array(14)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - i); return iso(x); });
+  const ws = ks.map(k => peek(k).weight).filter(v => v != null);
+  if (ws.length >= 2) { const diff = ws[0] - ws[ws.length - 1]; out.push(`⚖️ Weight ${diff <= 0 ? 'down' : 'up'} ${Math.abs(diff).toFixed(1)} ${db.unit} over the last 14 days.`); }
+  if (g.weight && ws.length) out.push(`🎯 ${Math.abs(ws[0] - g.weight).toFixed(1)} ${db.unit} ${ws[0] > g.weight ? 'above' : 'below'} your target weight.`);
+  const sl = ks.slice(0, 7).map(k => peek(k).sleep).filter(v => v != null);
+  if (sl.length >= 3) out.push(`😴 Average sleep this week: ${(sl.reduce((a, b) => a + b, 0) / sl.length).toFixed(1)} h.`);
+  if (!out.length) out.push('Log something today and insights will show up here.');
+  $('insights').innerHTML = out.map((t, i) => `<div class="insight" style="animation-delay:${i * 60}ms">${t}</div>`).join('');
+}
+let lastDone = {};
+function celebrate(d) {
+  const g = db.goals, state = { supp: db.supplements.length > 0 && activeSupps(d) === db.supplements.length, water: g.water && d.water >= g.water };
+  const key = cur;
+  if (lastDone.key === key) { if (state.supp && !lastDone.supp) { confetti(); toast('All supplements done 🎉'); } else if (state.water && !lastDone.water) { confetti(); toast('Water goal reached 💧'); } }
+  lastDone = { key, ...state };
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const cols = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#a855f7'];
+  for (let i = 0; i < 40; i++) { const e = document.createElement('i'); e.className = 'conf'; e.style.left = Math.random() * 100 + 'vw'; e.style.background = cols[i % 5]; e.style.animationDelay = Math.random() * .4 + 's'; document.body.appendChild(e); setTimeout(() => e.remove(), 2400); }
+}
+// swipe left/right to change day
+let tx = null;
+document.addEventListener('touchstart', e => { tx = e.target.closest('input,textarea,select,canvas,table') ? null : e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => { if (tx == null || $('today').hidden) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 90) shift(dx < 0 ? 1 : -1); tx = null; });
+document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') shift(-1); if (e.key === 'ArrowRight') shift(1); });
+// animated chart reveal
+let reveal = 1;
+function animateCharts() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { reveal = 1; renderTrends(); return; }
+  const t0 = performance.now();
+  (function f(t) { reveal = Math.min(1, (t - t0) / 700); reveal = 1 - Math.pow(1 - reveal, 3); renderTrends(); if (reveal < 1) requestAnimationFrame(f); })(t0);
+}
+// ---- supplements
 $('suppAdd').onclick = () => {
   const name = $('suppName').value.trim(); if (!name) return;
-  db.supplements.push({ id: uid(), name, dose: $('suppDose').value.trim() });
+  db.supplements.push({ id: uid(), name, dose: $('suppDose').value.trim(), time: $('suppTime').value });
   $('suppName').value = $('suppDose').value = ''; save(); render();
 };
 $('suppList').onclick = e => {
   const del = e.target.dataset.delSupp;
-  if (del && confirm('Remove this supplement from the list? Past ticks are kept in history.')) {
-    db.supplements = db.supplements.filter(s => s.id !== del); save(); render();
-  }
+  if (del && confirm('Remove this supplement? Past ticks stay in history.')) { db.supplements = db.supplements.filter(s => s.id !== del); save(); render(); }
 };
 $('suppList').onchange = e => {
   const id = e.target.dataset.id; if (!id) return;
-  const d = day();
-  d.taken = e.target.checked ? [...new Set([...d.taken, id])] : d.taken.filter(x => x !== id);
+  const d = day(); d.taken = e.target.checked ? [...new Set([...d.taken, id])] : d.taken.filter(x => x !== id);
   save(); render();
 };
-$('weightSave').onclick = () => {
-  const v = parseFloat($('weight').value);
-  day().weight = isNaN(v) ? null : v; db.unit = $('unit').value; save(); render();
-};
+// ---- weight
+$('weightSave').onclick = () => { day().weight = num('weight'); db.unit = $('unit').value; save(); render(); toast('Weight saved'); };
+$('weight').addEventListener('keydown', e => e.key === 'Enter' && $('weightSave').click());
+// ---- food
 $('foodAdd').onclick = () => {
   const name = $('foodName').value.trim(); if (!name) return;
-  const cal = parseInt($('foodCal').value, 10);
-  day().food.push({ id: uid(), meal: $('meal').value, name, cal: isNaN(cal) ? null : cal });
-  $('foodName').value = $('foodCal').value = ''; save(); render();
+  const cal = num('foodCal');
+  day().food.push({ id: uid(), meal: $('meal').value, name, cal: cal == null ? null : Math.round(cal), p: num('foodP'), c: num('foodC'), f: num('foodF') });
+  ['foodName', 'foodCal', 'foodP', 'foodC', 'foodF'].forEach(i => $(i).value = ''); save(); render();
 };
+$('foodName').addEventListener('change', () => {
+  const f = recentFoods().find(x => x.name.toLowerCase() === $('foodName').value.trim().toLowerCase());
+  if (f && $('foodCal').value === '') { $('foodCal').value = f.cal ?? ''; $('foodP').value = f.p ?? ''; $('foodC').value = f.c ?? ''; $('foodF').value = f.f ?? ''; }
+});
 $('foodName').addEventListener('keydown', e => e.key === 'Enter' && $('foodAdd').click());
-$('suppName').addEventListener('keydown', e => e.key === 'Enter' && $('suppAdd').click());
-$('foodList').onclick = e => {
-  const id = e.target.dataset.delFood; if (!id) return;
-  const d = day(); d.food = d.food.filter(f => f.id !== id); save(); render();
+$('recentChips').onclick = e => {
+  const i = e.target.dataset.quick; if (i == null) return;
+  const f = recentFoods()[i]; day().food.push({ ...f, id: uid(), meal: $('meal').value }); save(); render(); toast('Added ' + f.name);
 };
+$('foodList').onclick = e => { const id = e.target.dataset.delFood; if (!id) return; const d = day(); d.food = d.food.filter(f => f.id !== id); save(); render(); };
+// ---- water, sleep, exercise, notes
+$('wPlus').onclick = () => { day().water++; save(); render(); };
+$('wMinus').onclick = () => { const d = day(); d.water = Math.max(0, d.water - 1); save(); render(); };
+$('sleepSave').onclick = () => { day().sleep = num('sleep'); save(); render(); toast('Sleep saved'); };
+$('exAdd').onclick = () => {
+  const type = $('exType').value.trim(), min = num('exMin'); if (!type || !min) return;
+  day().workouts.push({ id: uid(), type, min: Math.round(min) }); $('exType').value = $('exMin').value = ''; save(); render();
+};
+$('exList').onclick = e => { const id = e.target.dataset.delEx; if (!id) return; const d = day(); d.workouts = d.workouts.filter(w => w.id !== id); save(); render(); };
+$('note').oninput = () => { day().note = $('note').value; save(); };
+// ---- date nav
 $('date').onchange = () => { if ($('date').value) { cur = $('date').value; render(); } };
 const shift = n => { const d = new Date(cur + 'T12:00'); d.setDate(d.getDate() + n); cur = iso(d); render(); };
-$('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
-
+$('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1); $('todayBtn').onclick = () => { cur = todayIso(); render(); };
+// ---- tabs
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['today', 'trends', 'data'].forEach(t => $(t).hidden = t !== b.dataset.tab);
+  ['today', 'trends', 'settings'].forEach(t => $(t).hidden = t !== b.dataset.tab);
+  if (b.dataset.tab === 'settings') loadGoals();
   render();
+  if (b.dataset.tab === 'trends') animateCharts();
 });
+// ---- settings
+function loadGoals() { const g = db.goals; $('gCal').value = g.cal ?? ''; $('gProt').value = g.prot ?? ''; $('gWater').value = g.water ?? ''; $('gSleep').value = g.sleep ?? ''; $('gWeight').value = g.weight ?? ''; }
+$('goalSave').onclick = () => { db.goals = { cal: num('gCal'), prot: num('gProt'), water: num('gWater'), sleep: num('gSleep'), weight: num('gWeight') }; save(); toast('Goals saved'); };
+$('export').onclick = () => download(`health-tracker-${todayIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
+$('exportCsv').onclick = () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  let out = 'date,weight,supplements_taken,calories,protein_g,water,sleep_h,exercise_min,note\n';
+  Object.keys(db.days).sort().forEach(k => { const d = peek(k); out += [k, d.weight, activeSupps(d), sum(d.food, f => f.cal), sum(d.food, f => f.p), d.water, d.sleep, sum(d.workouts, w => w.min), q(d.note)].join(',') + '\n'; });
+  download(`health-tracker-${todayIso()}.csv`, out, 'text/csv');
+};
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+$('import').onchange = async e => {
+  try { const j = JSON.parse(await e.target.files[0].text()); if (!j.days || !j.supplements) throw 0;
+    if (confirm('Replace current data with this file?')) { db = j; db.goals = Object.assign({}, DEFAULT_GOALS, db.goals); save(); render(); loadGoals(); } }
+  catch { alert('Not a valid backup file.'); }
+};
+$('wipe').onclick = () => { if (confirm('Delete everything?')) { db = { supplements: [], days: {}, unit: 'kg', goals: { ...DEFAULT_GOALS } }; save(); render(); } };
 
-function renderTrends() {
-  const pts = Object.entries(db.days).filter(([, d]) => d.weight != null).sort(([a], [b]) => a < b ? -1 : 1).map(([k, d]) => [k, d.weight]);
-  const c = $('chart'), r = devicePixelRatio || 1;
-  c.width = c.clientWidth * r; c.height = c.clientHeight * r;
-  const g = c.getContext('2d'); g.scale(r, r);
-  const W = c.clientWidth, H = c.clientHeight, p = 32;
+// ---- charts
+let range = 30;
+$('range').onclick = e => { const r = e.target.dataset.r; if (r == null) return; range = +r; [...$('range').children].forEach(b => b.classList.toggle('on', b === e.target)); animateCharts(); };
+function dates() {
+  const keys = Object.keys(db.days).sort(); const end = new Date();
+  let n = range || (keys.length ? Math.max(7, Math.round((end - new Date(keys[0] + 'T12:00')) / 864e5) + 1) : 7);
+  const out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); out.push(iso(d)); } return out;
+}
+function setup(id) {
+  const c = $(id), r = devicePixelRatio || 1; c.width = c.clientWidth * r; c.height = c.clientHeight * r;
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, c.clientWidth, c.clientHeight);
   const css = getComputedStyle(document.body);
-  g.clearRect(0, 0, W, H);
-  if (pts.length < 1) { g.fillStyle = css.getPropertyValue('--muted'); g.fillText('Log weight on at least two days to see a chart.', p, H / 2); $('chartInfo').textContent = ''; }
-  else {
-    const vals = pts.map(x => x[1]); let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (lo === hi) { lo -= 1; hi += 1; }
-    const t0 = new Date(pts[0][0]).getTime(), t1 = new Date(pts[pts.length - 1][0]).getTime() || t0 + 1;
-    const X = k => p + (t1 === t0 ? 0.5 : (new Date(k).getTime() - t0) / (t1 - t0)) * (W - 2 * p);
-    const Y = v => H - p - (v - lo) / (hi - lo) * (H - 2 * p);
-    g.strokeStyle = css.getPropertyValue('--line'); g.fillStyle = css.getPropertyValue('--muted'); g.font = '11px system-ui';
-    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.beginPath(); g.moveTo(p, y); g.lineTo(W - p, y); g.stroke(); g.fillText(v.toFixed(1), 2, y + 3); }
-    g.strokeStyle = css.getPropertyValue('--accent'); g.fillStyle = g.strokeStyle; g.lineWidth = 2; g.beginPath();
-    pts.forEach(([k, v], i) => i ? g.lineTo(X(k), Y(v)) : g.moveTo(X(k), Y(v))); g.stroke();
-    pts.forEach(([k, v]) => { g.beginPath(); g.arc(X(k), Y(v), 3, 0, 7); g.fill(); });
-    g.fillStyle = css.getPropertyValue('--muted');
-    g.fillText(pts[0][0], p, H - 8); g.textAlign = 'right'; g.fillText(pts[pts.length - 1][0], W - p, H - 8); g.textAlign = 'left';
-    const change = vals[vals.length - 1] - vals[0];
-    $('chartInfo').textContent = `Latest ${vals[vals.length - 1]} ${db.unit}. Change since first entry: ${change > 0 ? '+' : ''}${change.toFixed(1)} ${db.unit}.`;
-  }
-  let rows = '<tr><th>Date</th><th>Weight</th><th>Supplements</th><th>Calories</th></tr>';
-  for (let i = 0; i < 14; i++) {
-    const dt = new Date(); dt.setDate(dt.getDate() - i); const k = iso(dt), d = db.days[k];
-    const n = d ? d.taken.filter(id => db.supplements.some(s => s.id === id)).length : 0;
-    const cal = d ? d.food.reduce((a, f) => a + (f.cal || 0), 0) : 0;
-    rows += `<tr><td>${k}</td><td>${d && d.weight != null ? d.weight + ' ' + db.unit : '-'}</td><td>${db.supplements.length ? n + '/' + db.supplements.length : '-'}</td><td>${cal || '-'}</td></tr>`;
-  }
+  return { g, W: c.clientWidth, H: c.clientHeight, col: n => css.getPropertyValue(n).trim() };
+}
+function chart(id, ds, o) {
+  const { g, W, H, col } = setup(id); g.save(); g.beginPath(); g.rect(0, 0, W * reveal + 1, H); g.clip(); const p = { l: 36, r: 10, t: 10, b: 22 };
+  const vals = []; o.series.forEach(s => s.data.forEach(v => v != null && vals.push(v))); if (o.goal != null) vals.push(o.goal);
+  if (!vals.length) { g.fillStyle = col('--muted'); g.font = '13px system-ui'; g.fillText('No data in this range yet.', p.l, H / 2); return; }
+  let lo = o.zero ? 0 : Math.min(...vals), hi = Math.max(...vals); if (o.max) hi = Math.max(hi, o.max); if (lo === hi) { lo -= 1; hi += 1; }
+  if (!o.zero) { const pad = (hi - lo) * .1; lo -= pad; hi += pad; }
+  const n = ds.length, X = i => p.l + (n === 1 ? .5 : i / (n - 1)) * (W - p.l - p.r), Y = v => p.t + (1 - (v - lo) / (hi - lo)) * (H - p.t - p.b);
+  g.font = '11px system-ui'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.strokeStyle = col('--line'); g.beginPath(); g.moveTo(p.l, y); g.lineTo(W - p.r, y); g.stroke(); g.fillStyle = col('--muted'); g.textAlign = 'right'; g.fillText(v >= 100 ? Math.round(v) : v.toFixed(1), p.l - 4, y + 3); }
+  g.textAlign = 'left'; g.fillText(ds[0].slice(5), p.l, H - 6); g.textAlign = 'right'; g.fillText(ds[n - 1].slice(5), W - p.r, H - 6);
+  if (o.goal != null) { g.strokeStyle = col('--ok'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(p.l, Y(o.goal)); g.lineTo(W - p.r, Y(o.goal)); g.stroke(); g.setLineDash([]); }
+  o.series.forEach(s => {
+    const color = col(s.color || '--accent');
+    if (s.type === 'bar') { const bw = Math.max(2, (W - p.l - p.r) / n * .7); g.fillStyle = color; s.data.forEach((v, i) => { if (v != null) g.fillRect(X(i) - bw / 2, Y(v), bw, Y(lo) - Y(v)); }); return; }
+    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = s.dash ? 1.5 : 2; g.setLineDash(s.dash ? [4, 3] : []); g.beginPath(); let started = false;
+    s.data.forEach((v, i) => { if (v == null) return; started ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); started = true; }); g.stroke(); g.setLineDash([]);
+    if (!s.dash && n <= 60) s.data.forEach((v, i) => { if (v != null) { g.beginPath(); g.arc(X(i), Y(v), 2.5, 0, 7); g.fill(); } });
+  });
+}
+function renderTrends() {
+  const ds = dates(), D = ds.map(peek);
+  const w = D.map(d => d.weight);
+  const avg = w.map((v, i) => { const win = w.slice(Math.max(0, i - 6), i + 1).filter(x => x != null); return win.length && v != null ? win.reduce((a, b) => a + b, 0) / win.length : null; });
+  chart('cWeight', ds, { series: [{ data: w }, { data: avg, dash: true, color: '--warn' }], goal: db.goals.weight });
+  const ws = w.filter(x => x != null);
+  $('wInfo').textContent = ws.length ? `latest ${ws[ws.length - 1]} ${db.unit}, change ${(ws[ws.length - 1] - ws[0] > 0 ? '+' : '') + (ws[ws.length - 1] - ws[0]).toFixed(1)}` : '';
+  const cal = D.map(d => d.food.length ? sum(d.food, f => f.cal) : null);
+  chart('cCal', ds, { series: [{ data: cal, type: 'bar' }], goal: db.goals.cal, zero: true });
+  const cv = cal.filter(x => x != null); $('cInfo').textContent = cv.length ? `avg ${Math.round(cv.reduce((a, b) => a + b, 0) / cv.length)} kcal` : '';
+  const sp = ds.map(k => { const p = suppPct(k); return p == null ? null : Math.round(p * 100); });
+  chart('cSupp', ds, { series: [{ data: sp, type: 'bar', color: '--ok' }], goal: 100, zero: true, max: 100 });
+  const sv = sp.filter(x => x != null); $('sInfo').textContent = sv.length ? `avg ${Math.round(sv.reduce((a, b) => a + b, 0) / sv.length)}%` : '';
+  chart('cWater', ds, { series: [{ data: D.map(d => d.water || null), type: 'bar' }, { data: D.map(d => d.sleep), color: '--warn' }], zero: true });
+  let rows = '<tr><th>Date</th><th>Weight</th><th>Supps</th><th>kcal</th><th>Protein</th><th>Water</th><th>Sleep</th><th>Exercise</th></tr>';
+  ds.slice().reverse().slice(0, 30).forEach(k => { const d = peek(k); rows += `<tr><td>${k}</td><td>${d.weight ?? '-'}</td><td>${db.supplements.length ? activeSupps(d) + '/' + db.supplements.length : '-'}</td><td>${sum(d.food, f => f.cal) || '-'}</td><td>${Math.round(sum(d.food, f => f.p)) || '-'}</td><td>${d.water || '-'}</td><td>${d.sleep ?? '-'}</td><td>${sum(d.workouts, w => w.min) || '-'}</td></tr>`; });
   $('summary').innerHTML = rows;
 }
-
-$('export').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
-  a.download = `health-tracker-${iso(new Date())}.json`; a.click();
-};
-$('import').onchange = async e => {
-  try {
-    const j = JSON.parse(await e.target.files[0].text());
-    if (!j.days || !j.supplements) throw 0;
-    if (confirm('Replace current data with this file?')) { db = j; save(); render(); }
-  } catch { alert('Not a valid backup file.'); }
-};
-$('wipe').onclick = () => { if (confirm('Delete everything?')) { db = { supplements: [], days: {}, unit: 'kg' }; save(); render(); } };
 addEventListener('resize', () => !$('trends').hidden && renderTrends());
 render();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
