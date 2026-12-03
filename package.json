@@ -1,0 +1,13 @@
+{
+  "name": "health-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Single-page health tracker",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  },
+  "license": "MIT"
+}
