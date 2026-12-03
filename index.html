@@ -71,7 +71,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--m
 <body>
 <main>
 <header>
-  <h1>Health Tracker <span class="muted" id="streak"></span></h1>
+  <h1>Health Tracker <span class="muted" id="streak"></span> <span class="muted" id="syncDot" title="Sync status"></span></h1>
   <div class="row" style="margin:0"><button class="ghost" id="prev" aria-label="Previous day">&larr;</button><input type="date" id="date" style="flex:none"><button class="ghost" id="next" aria-label="Next day">&rarr;</button><button class="ghost" id="todayBtn">Today</button></div>
 </header>
 <div class="tabs">
@@ -172,6 +172,15 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--m
     <button id="goalSave">Save goals</button>
   </div>
   <div class="card">
+    <h2>Sync across devices <span class="muted" id="syncState"></span></h2>
+    <p class="muted">Your data is saved to a private GitHub repo and merged on every device you connect. Create a fine-grained token at GitHub &rarr; Settings &rarr; Developer settings &rarr; Fine-grained tokens, limited to the one data repo, with Contents: Read and write. The token is stored only in this browser.</p>
+    <div class="row">
+      <label class="f">Data repo (owner/name)<input id="syRepo" placeholder="niharkarra/health-tracker-data"></label>
+      <label class="f">Token<input id="syToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+    </div>
+    <div class="row"><button id="syConnect">Connect and sync</button><button id="syNow" class="ghost">Sync now</button><button id="syOff" class="ghost">Disconnect</button></div>
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="muted">Data is stored only in this browser. Clearing site data erases it. Export a backup now and then, and use Import to move data to another device.</p>
     <div class="row"><button id="export">Export JSON</button><button id="exportCsv" class="ghost">Export CSV</button><input type="file" id="import" accept="application/json" style="flex:none"></div>
@@ -188,7 +197,11 @@ const DEFAULT_GOALS = { cal: 2000, prot: 100, water: 8, sleep: 8, weight: null }
 let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { supplements: [], days: {}, unit: 'kg' };
 db.goals = Object.assign({}, DEFAULT_GOALS, db.goals);
 db.supplements.forEach(s => s.time ||= 'Anytime');
-const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+const save = (meta) => {
+  const now = Date.now();
+  if (meta) db.metaMod = now; else if (db.days[cur]) db.days[cur].mod = now;
+  localStorage.setItem(KEY, JSON.stringify(db)); queueSync();
+};
 const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
 const todayIso = () => iso(new Date());
 let cur = todayIso();
@@ -274,6 +287,52 @@ function recentFoods() {
   return [...seen.values()].slice(0, 30);
 }
 
+// ---- sync (private GitHub repo, merged per day by last-modified time)
+const SKEY = 'healthTracker.sync';
+let sy = JSON.parse(localStorage.getItem(SKEY) || 'null'), forcePush = false, syBusy = false, syTimer = null;
+const b64e = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+const b64d = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
+function syStatus(t, bad) { $('syncState').textContent = t; $('syncState').style.color = bad ? 'var(--bad)' : ''; $('syncDot').textContent = !sy ? '' : bad ? '⚠ sync error' : t.startsWith('Synced') ? '☁ synced' : '☁ ' + t; }
+function queueSync() { if (!sy) return; syStatus('Waiting to sync…'); clearTimeout(syTimer); syTimer = setTimeout(sync, 2000); }
+function merge(r) {
+  let changed = false;
+  Object.keys(r.days || {}).forEach(k => { const l = db.days[k]; if (!l || (r.days[k].mod || 0) > (l.mod || 0)) { db.days[k] = r.days[k]; changed = true; } });
+  if ((r.metaMod || 0) > (db.metaMod || 0)) { db.supplements = r.supplements || []; db.goals = Object.assign({}, DEFAULT_GOALS, r.goals); db.unit = r.unit || db.unit; db.metaMod = r.metaMod; changed = true; }
+  return changed;
+}
+async function sync(retry) {
+  if (!sy || syBusy) return; syBusy = true; syStatus('Syncing…');
+  const url = `https://api.github.com/repos/${sy.repo}/contents/data.json`, h = { Authorization: 'Bearer ' + sy.token, Accept: 'application/vnd.github+json' };
+  try {
+    let sha, remote = null;
+    const g = await fetch(url, { headers: h, cache: 'no-store' });
+    if (g.status === 200) { const j = await g.json(); sha = j.sha; remote = JSON.parse(b64d(j.content)); }
+    else if (g.status !== 404) throw new Error(g.status === 401 || g.status === 403 ? 'Token rejected or lacks access' : 'GitHub error ' + g.status);
+    let changed = false;
+    if (remote && !forcePush) changed = merge(remote);
+    forcePush = false;
+    const body = JSON.stringify(db), same = remote && JSON.stringify(remote) === body;
+    if (changed) { localStorage.setItem(KEY, body); render(); }
+    if (!same) {
+      const p = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify({ message: 'sync ' + new Date().toISOString(), content: b64e(JSON.stringify(db)), sha }) });
+      if (p.status === 409 || p.status === 422) { syBusy = false; if (!retry) return sync(true); throw new Error('Conflict, try again'); }
+      if (!p.ok) throw new Error('Push failed: ' + p.status);
+    }
+    sy.last = Date.now(); localStorage.setItem(SKEY, JSON.stringify(sy)); syStatus('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  } catch (e) { syStatus(e.message || 'Sync failed', true); }
+  syBusy = false;
+}
+$('syConnect').onclick = () => {
+  const repo = $('syRepo').value.trim(), token = $('syToken').value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { alert('Enter the repo as owner/name and paste the token.'); return; }
+  sy = { repo, token }; localStorage.setItem(SKEY, JSON.stringify(sy)); $('syToken').value = ''; sync();
+};
+$('syNow').onclick = () => sy ? sync() : alert('Connect first.');
+$('syOff').onclick = () => { if (confirm('Disconnect sync on this device? Local data stays.')) { sy = null; localStorage.removeItem(SKEY); $('syRepo').value = ''; syStatus(''); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+setInterval(() => { if (!document.hidden) sync(); }, 60000);
+addEventListener('online', () => sync());
+if (sy) { $('syRepo').value = sy.repo; setTimeout(sync, 300); }
 // ---- dynamic bits
 function hello() {
   const h = new Date().getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -327,11 +386,11 @@ function animateCharts() {
 $('suppAdd').onclick = () => {
   const name = $('suppName').value.trim(); if (!name) return;
   db.supplements.push({ id: uid(), name, dose: $('suppDose').value.trim(), time: $('suppTime').value });
-  $('suppName').value = $('suppDose').value = ''; save(); render();
+  $('suppName').value = $('suppDose').value = ''; save(true); render();
 };
 $('suppList').onclick = e => {
   const del = e.target.dataset.delSupp;
-  if (del && confirm('Remove this supplement? Past ticks stay in history.')) { db.supplements = db.supplements.filter(s => s.id !== del); save(); render(); }
+  if (del && confirm('Remove this supplement? Past ticks stay in history.')) { db.supplements = db.supplements.filter(s => s.id !== del); save(true); render(); }
 };
 $('suppList').onchange = e => {
   const id = e.target.dataset.id; if (!id) return;
@@ -339,7 +398,7 @@ $('suppList').onchange = e => {
   save(); render();
 };
 // ---- weight
-$('weightSave').onclick = () => { day().weight = num('weight'); db.unit = $('unit').value; save(); render(); toast('Weight saved'); };
+$('weightSave').onclick = () => { day().weight = num('weight'); const u = $('unit').value, ch = u !== db.unit; db.unit = u; save(); if (ch) save(true); render(); toast('Weight saved'); };
 $('weight').addEventListener('keydown', e => e.key === 'Enter' && $('weightSave').click());
 // ---- food
 $('foodAdd').onclick = () => {
@@ -382,7 +441,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 // ---- settings
 function loadGoals() { const g = db.goals; $('gCal').value = g.cal ?? ''; $('gProt').value = g.prot ?? ''; $('gWater').value = g.water ?? ''; $('gSleep').value = g.sleep ?? ''; $('gWeight').value = g.weight ?? ''; }
-$('goalSave').onclick = () => { db.goals = { cal: num('gCal'), prot: num('gProt'), water: num('gWater'), sleep: num('gSleep'), weight: num('gWeight') }; save(); toast('Goals saved'); };
+$('goalSave').onclick = () => { db.goals = { cal: num('gCal'), prot: num('gProt'), water: num('gWater'), sleep: num('gSleep'), weight: num('gWeight') }; save(true); toast('Goals saved'); };
 $('export').onclick = () => download(`health-tracker-${todayIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
 $('exportCsv').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
@@ -393,10 +452,10 @@ $('exportCsv').onclick = () => {
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
 $('import').onchange = async e => {
   try { const j = JSON.parse(await e.target.files[0].text()); if (!j.days || !j.supplements) throw 0;
-    if (confirm('Replace current data with this file?')) { db = j; db.goals = Object.assign({}, DEFAULT_GOALS, db.goals); save(); render(); loadGoals(); } }
+    if (confirm('Replace current data with this file?')) { db = j; db.goals = Object.assign({}, DEFAULT_GOALS, db.goals); forcePush = true; save(true); render(); loadGoals(); } }
   catch { alert('Not a valid backup file.'); }
 };
-$('wipe').onclick = () => { if (confirm('Delete everything?')) { db = { supplements: [], days: {}, unit: 'kg', goals: { ...DEFAULT_GOALS } }; save(); render(); } };
+$('wipe').onclick = () => { if (confirm('Delete everything?')) { db = { supplements: [], days: {}, unit: 'kg', goals: { ...DEFAULT_GOALS } }; forcePush = true; save(true); render(); } };
 
 // ---- charts
 let range = 30;
