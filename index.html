@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health Tracker</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#6b7280;--accent:#2563eb;--ok:#16a34a;--line:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1f2b;--text:#e8ebf2;--muted:#9aa3b2;--accent:#60a5fa;--ok:#4ade80;--line:#2a3142}}
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h2{font-size:1rem;margin:0 0 10px}
+input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button{cursor:pointer;background:var(--accent);color:#fff;border:none}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+button.x{background:transparent;color:var(--muted);padding:2px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.row input{flex:1;min-width:80px}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+li:last-child{border:none}
+li .grow{flex:1}
+.muted{color:var(--muted);font-size:.85rem}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.tabs button.on{background:var(--accent);color:#fff}
+canvas{width:100%;height:240px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.done{text-decoration:line-through;color:var(--muted)}
+.big{font-size:1.4rem;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Health Tracker</h1>
+  <div class="row" style="margin:0"><button class="ghost" id="prev">&larr;</button><input type="date" id="date" style="flex:none"><button class="ghost" id="next">&rarr;</button></div>
+</header>
+<div class="tabs">
+  <button data-tab="today" class="on">Today</button>
+  <button data-tab="trends">Trends</button>
+  <button data-tab="data">Data</button>
+</div>
+
+<section id="today">
+  <div class="card">
+    <h2>Supplements <span class="muted" id="suppProgress"></span></h2>
+    <ul id="suppList"></ul>
+    <div class="row" style="margin-top:8px">
+      <input id="suppName" placeholder="Add supplement (e.g. Vitamin D)">
+      <input id="suppDose" placeholder="Dose (e.g. 2000 IU)">
+      <button id="suppAdd">Add</button>
+    </div>
+    <div class="muted">Added supplements show up every day. Tick them off for the selected date.</div>
+  </div>
+
+  <div class="card">
+    <h2>Weight</h2>
+    <div class="row">
+      <input id="weight" type="number" step="0.1" placeholder="Weight">
+      <select id="unit" style="flex:none"><option>kg</option><option>lb</option></select>
+      <button id="weightSave">Save</button>
+    </div>
+    <div class="muted" id="weightInfo"></div>
+  </div>
+
+  <div class="card">
+    <h2>Food <span class="muted" id="calTotal"></span></h2>
+    <div class="row">
+      <select id="meal" style="flex:none"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
+      <input id="foodName" placeholder="What did you eat?">
+      <input id="foodCal" type="number" placeholder="kcal (optional)" style="max-width:130px">
+      <button id="foodAdd">Add</button>
+    </div>
+    <ul id="foodList"></ul>
+  </div>
+</section>
+
+<section id="trends" hidden>
+  <div class="card">
+    <h2>Weight</h2>
+    <canvas id="chart"></canvas>
+    <div class="muted" id="chartInfo"></div>
+  </div>
+  <div class="card">
+    <h2>Last 14 days</h2>
+    <table id="summary"></table>
+  </div>
+</section>
+
+<section id="data" hidden>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="muted">Data is stored only in this browser (localStorage). Export a backup now and then. Clearing browser data erases it.</p>
+    <div class="row">
+      <button id="export">Export JSON</button>
+      <input type="file" id="import" accept="application/json" style="flex:none">
+    </div>
+    <div class="row"><button class="ghost" id="wipe">Delete all data</button></div>
+  </div>
+</section>
+</main>
+
+<script>
+const KEY = 'healthTracker.v1';
+const $ = id => document.getElementById(id);
+let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { supplements: [], days: {}, unit: 'kg' };
+const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+let cur = iso(new Date());
+const day = () => (db.days[cur] ||= { taken: [], weight: null, food: [] });
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function render() {
+  $('date').value = cur;
+  $('unit').value = db.unit;
+  const d = day();
+
+  $('suppList').innerHTML = db.supplements.map(s => `
+    <li><input type="checkbox" data-id="${s.id}" ${d.taken.includes(s.id) ? 'checked' : ''}>
+    <span class="grow ${d.taken.includes(s.id) ? 'done' : ''}">${esc(s.name)} <span class="muted">${esc(s.dose || '')}</span></span>
+    <button class="x" data-del-supp="${s.id}" title="Remove supplement">&times;</button></li>`).join('') || '<li class="muted">No supplements yet.</li>';
+  const n = d.taken.filter(id => db.supplements.some(s => s.id === id)).length;
+  $('suppProgress').textContent = db.supplements.length ? `${n}/${db.supplements.length} taken` : '';
+
+  $('weight').value = d.weight ?? '';
+  const prev = Object.keys(db.days).filter(k => k < cur && db.days[k].weight != null).sort().pop();
+  $('weightInfo').textContent = prev ? `Previous: ${db.days[prev].weight} ${db.unit} on ${prev}` : '';
+
+  $('foodList').innerHTML = d.food.map(f => `
+    <li><span class="muted" style="width:70px">${esc(f.meal)}</span><span class="grow">${esc(f.name)}</span>
+    <span class="muted">${f.cal != null ? f.cal + ' kcal' : ''}</span>
+    <button class="x" data-del-food="${f.id}">&times;</button></li>`).join('') || '<li class="muted">Nothing logged.</li>';
+  const cal = d.food.reduce((a, f) => a + (f.cal || 0), 0);
+  $('calTotal').textContent = cal ? `${cal} kcal total` : '';
+
+  if (!$('trends').hidden) renderTrends();
+}
+
+$('suppAdd').onclick = () => {
+  const name = $('suppName').value.trim(); if (!name) return;
+  db.supplements.push({ id: uid(), name, dose: $('suppDose').value.trim() });
+  $('suppName').value = $('suppDose').value = ''; save(); render();
+};
+$('suppList').onclick = e => {
+  const del = e.target.dataset.delSupp;
+  if (del && confirm('Remove this supplement from the list? Past ticks are kept in history.')) {
+    db.supplements = db.supplements.filter(s => s.id !== del); save(); render();
+  }
+};
+$('suppList').onchange = e => {
+  const id = e.target.dataset.id; if (!id) return;
+  const d = day();
+  d.taken = e.target.checked ? [...new Set([...d.taken, id])] : d.taken.filter(x => x !== id);
+  save(); render();
+};
+$('weightSave').onclick = () => {
+  const v = parseFloat($('weight').value);
+  day().weight = isNaN(v) ? null : v; db.unit = $('unit').value; save(); render();
+};
+$('foodAdd').onclick = () => {
+  const name = $('foodName').value.trim(); if (!name) return;
+  const cal = parseInt($('foodCal').value, 10);
+  day().food.push({ id: uid(), meal: $('meal').value, name, cal: isNaN(cal) ? null : cal });
+  $('foodName').value = $('foodCal').value = ''; save(); render();
+};
+$('foodName').addEventListener('keydown', e => e.key === 'Enter' && $('foodAdd').click());
+$('suppName').addEventListener('keydown', e => e.key === 'Enter' && $('suppAdd').click());
+$('foodList').onclick = e => {
+  const id = e.target.dataset.delFood; if (!id) return;
+  const d = day(); d.food = d.food.filter(f => f.id !== id); save(); render();
+};
+$('date').onchange = () => { if ($('date').value) { cur = $('date').value; render(); } };
+const shift = n => { const d = new Date(cur + 'T12:00'); d.setDate(d.getDate() + n); cur = iso(d); render(); };
+$('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['today', 'trends', 'data'].forEach(t => $(t).hidden = t !== b.dataset.tab);
+  render();
+});
+
+function renderTrends() {
+  const pts = Object.entries(db.days).filter(([, d]) => d.weight != null).sort(([a], [b]) => a < b ? -1 : 1).map(([k, d]) => [k, d.weight]);
+  const c = $('chart'), r = devicePixelRatio || 1;
+  c.width = c.clientWidth * r; c.height = c.clientHeight * r;
+  const g = c.getContext('2d'); g.scale(r, r);
+  const W = c.clientWidth, H = c.clientHeight, p = 32;
+  const css = getComputedStyle(document.body);
+  g.clearRect(0, 0, W, H);
+  if (pts.length < 1) { g.fillStyle = css.getPropertyValue('--muted'); g.fillText('Log weight on at least two days to see a chart.', p, H / 2); $('chartInfo').textContent = ''; }
+  else {
+    const vals = pts.map(x => x[1]); let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const t0 = new Date(pts[0][0]).getTime(), t1 = new Date(pts[pts.length - 1][0]).getTime() || t0 + 1;
+    const X = k => p + (t1 === t0 ? 0.5 : (new Date(k).getTime() - t0) / (t1 - t0)) * (W - 2 * p);
+    const Y = v => H - p - (v - lo) / (hi - lo) * (H - 2 * p);
+    g.strokeStyle = css.getPropertyValue('--line'); g.fillStyle = css.getPropertyValue('--muted'); g.font = '11px system-ui';
+    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.beginPath(); g.moveTo(p, y); g.lineTo(W - p, y); g.stroke(); g.fillText(v.toFixed(1), 2, y + 3); }
+    g.strokeStyle = css.getPropertyValue('--accent'); g.fillStyle = g.strokeStyle; g.lineWidth = 2; g.beginPath();
+    pts.forEach(([k, v], i) => i ? g.lineTo(X(k), Y(v)) : g.moveTo(X(k), Y(v))); g.stroke();
+    pts.forEach(([k, v]) => { g.beginPath(); g.arc(X(k), Y(v), 3, 0, 7); g.fill(); });
+    g.fillStyle = css.getPropertyValue('--muted');
+    g.fillText(pts[0][0], p, H - 8); g.textAlign = 'right'; g.fillText(pts[pts.length - 1][0], W - p, H - 8); g.textAlign = 'left';
+    const change = vals[vals.length - 1] - vals[0];
+    $('chartInfo').textContent = `Latest ${vals[vals.length - 1]} ${db.unit}. Change since first entry: ${change > 0 ? '+' : ''}${change.toFixed(1)} ${db.unit}.`;
+  }
+  let rows = '<tr><th>Date</th><th>Weight</th><th>Supplements</th><th>Calories</th></tr>';
+  for (let i = 0; i < 14; i++) {
+    const dt = new Date(); dt.setDate(dt.getDate() - i); const k = iso(dt), d = db.days[k];
+    const n = d ? d.taken.filter(id => db.supplements.some(s => s.id === id)).length : 0;
+    const cal = d ? d.food.reduce((a, f) => a + (f.cal || 0), 0) : 0;
+    rows += `<tr><td>${k}</td><td>${d && d.weight != null ? d.weight + ' ' + db.unit : '-'}</td><td>${db.supplements.length ? n + '/' + db.supplements.length : '-'}</td><td>${cal || '-'}</td></tr>`;
+  }
+  $('summary').innerHTML = rows;
+}
+
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+  a.download = `health-tracker-${iso(new Date())}.json`; a.click();
+};
+$('import').onchange = async e => {
+  try {
+    const j = JSON.parse(await e.target.files[0].text());
+    if (!j.days || !j.supplements) throw 0;
+    if (confirm('Replace current data with this file?')) { db = j; save(); render(); }
+  } catch { alert('Not a valid backup file.'); }
+};
+$('wipe').onclick = () => { if (confirm('Delete everything?')) { db = { supplements: [], days: {}, unit: 'kg' }; save(); render(); } };
+addEventListener('resize', () => !$('trends').hidden && renderTrends());
+render();
+</script>
+</body>
+</html>
